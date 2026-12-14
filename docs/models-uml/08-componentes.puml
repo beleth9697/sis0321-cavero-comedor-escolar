@@ -1,0 +1,52 @@
+@startuml 08-componentes
+title Componentes - módulos y contratos (.NET 10)
+
+skinparam componentStyle rectangle
+skinparam shadowing false
+
+component "Pantalla estática\n(wwwroot)" as Frontend
+component "API REST\n(minimal endpoints + DTOs)" as Api
+component "Servicio de servicios" as SvcServicio
+component "Servicio de producción" as SvcProduccion
+component "Servicio de entregas" as SvcEntrega
+component "Servicio de saldos" as SvcSaldo
+component "Repositorios Npgsql/Dapper\ny unidad de trabajo" as Repo
+database "PostgreSQL 18\nBase: comedor" as DB
+
+interface "IServicioRepository" as IRepoSer
+interface "IProduccionRepository" as IRepoProd
+interface "ISaldoQuery" as IRepoSaldo
+interface "IEntregaUnitOfWork" as IRepoEnt
+
+Frontend --> Api : HTTP/JSON
+Api --> SvcServicio
+Api --> SvcProduccion
+Api --> SvcEntrega
+Api --> SvcSaldo
+
+SvcServicio --> IRepoSer
+SvcProduccion --> IRepoProd
+SvcEntrega --> IRepoEnt
+SvcSaldo --> IRepoSaldo
+
+Repo ..|> IRepoSer
+Repo ..|> IRepoProd
+Repo ..|> IRepoSaldo
+Repo ..|> IRepoEnt
+
+Repo --> DB : SQL
+
+note right of Frontend
+  Servida por Comedor.Api
+  en el mismo proceso.
+end note
+
+note bottom of DB
+  El saldo se calcula con
+  v_saldo_servicio; no hay
+  columna de saldo.
+  v_alerta_servicio queda
+  preparada para H6-H8.
+end note
+
+@enduml

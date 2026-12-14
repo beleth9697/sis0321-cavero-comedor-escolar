@@ -1,0 +1,33 @@
+@startuml 09-despliegue
+title Despliegue - comedor escolar (.NET 10)
+
+skinparam shadowing false
+skinparam nodeStyle rectangle
+
+node "Equipo del responsable" <<device>> {
+  artifact "Navegador web" as Browser
+}
+
+node "Servidor de aplicación" {
+  artifact "Comedor.Api\n(.NET 10 + Kestrel)" as Api
+}
+
+node "Servidor de base de datos" {
+  database "PostgreSQL 18\nBase: comedor" as DB
+}
+
+Browser --> Api : HTTP/JSON\nlocalhost:5080
+Api --> DB : Npgsql\nlocalhost:5433
+
+note right of Api
+  Sirve la pantalla estática (wwwroot)
+  y la API REST en el mismo proceso.
+end note
+
+note bottom of DB
+  En desarrollo los tres nodos
+  pueden convivir en el mismo equipo;
+  se separan lógicamente.
+end note
+
+@enduml

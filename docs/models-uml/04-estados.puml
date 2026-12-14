@@ -1,0 +1,48 @@
+@startuml 04-estados
+title Diagrama de estados - servicio (s1, s2, s3)
+
+skinparam shadowing false
+hide empty description
+
+state "Sin umbral" as SinUmbral #EDEDED
+state "Normal" as Normal #E2F0D9
+state "En alerta" as EnAlerta #FDE2E1
+
+[*] --> SinUmbral : crear servicio
+
+SinUmbral --> Normal : configurar umbral\n[disponibles >= reservaMinima]
+SinUmbral --> EnAlerta : configurar umbral\n[disponibles < reservaMinima]
+Normal --> EnAlerta : registrar entrega\n[disponibles < reservaMinima]
+EnAlerta --> Normal : registrar producción\n[disponibles >= reservaMinima]
+Normal --> SinUmbral : reservaMinima = NULL
+EnAlerta --> SinUmbral : reservaMinima = NULL
+
+note right of Normal
+  disponibles = reservaMinima
+  -> SIN ALERTA (RN-04)
+end note
+
+note bottom of EnAlerta
+  disponibles < reservaMinima
+  brecha = reservaMinima - disponibles
+end note
+
+note bottom of SinUmbral
+  reservaMinima IS NULL
+  -> SIN ALERTA (RN-05)
+end note
+
+legend right
+  Dataset dorado:
+  s1 -> En alerta (6 < 10)
+  s2 -> Normal    (10 = 10)
+  s3 -> Sin umbral (NULL)
+
+  Los estados se derivan de reservaMinima y disponibles;
+  no se almacenan en una columna.
+
+  Si el servicio se crea con umbral, se configura
+  de inmediato y pasa a Normal o En alerta según el saldo.
+endlegend
+
+@enduml

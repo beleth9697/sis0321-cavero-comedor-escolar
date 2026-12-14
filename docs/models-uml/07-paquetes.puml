@@ -1,0 +1,48 @@
+@startuml 07-paquetes
+title Paquetes - Clean Architecture (.NET 10)
+
+skinparam packageStyle rectangle
+skinparam shadowing false
+top to bottom direction
+
+package "Comedor.Api" as Api
+package "Comedor.Application" as App
+package "Comedor.Domain" as Domain
+package "Comedor.Infrastructure" as Infra
+
+Api ..> App : usa casos de uso
+Api ..> Infra : composition root (DI)
+App ..> Domain : entidades y reglas
+Infra ..> App : implementa interfaces
+Infra ..> Domain : persiste entidades
+
+note right of Api
+  Minimal endpoints
+  DTOs de entrada/salida
+  wwwroot (pantalla)
+end note
+
+note right of App
+  ServicioService
+  ProduccionService
+  EntregaService
+  SaldoService
+  Interfaces de repositorio
+end note
+
+note right of Domain
+  Servicio
+  Produccion
+  Entrega
+  Excepciones de dominio
+end note
+
+note right of Infra
+  Npgsql + Dapper
+  ServicioRepository
+  ProduccionRepository
+  SaldoQuery
+  EntregaUnitOfWork
+end note
+
+@enduml

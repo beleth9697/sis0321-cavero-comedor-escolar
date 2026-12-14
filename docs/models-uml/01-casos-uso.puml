@@ -1,0 +1,46 @@
+@startuml 01-casos-uso
+title Casos de uso - Comedor escolar (P-13)
+
+left to right direction
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+actor "Responsable del comedor" as Responsable
+
+rectangle "Sistema de raciones - Comedor escolar" {
+  usecase "CU-01\nRegistrar servicio" as CU01
+  usecase "CU-02\nRegistrar producción" as CU02
+  usecase "CU-03\nRegistrar entrega" as CU03
+  usecase "CU-04\nConsultar saldo derivado" as CU04
+  usecase "CU-05\nConfigurar umbral" as CU05
+  usecase "CU-06\nConsultar alertas" as CU06
+  usecase "CU-07\nConsultar panel ordenado\npor brecha" as CU07
+  usecase "CU-08\nConsultar resumen" as CU08
+
+  usecase "CU-09\nValidar disponibilidad" as CU09
+}
+
+Responsable --> CU01
+Responsable --> CU02
+Responsable --> CU03
+Responsable --> CU04
+Responsable --> CU05
+Responsable --> CU06
+Responsable --> CU07
+Responsable --> CU08
+
+CU03 .> CU09 : <<include>>
+
+legend right
+  Trazabilidad con el backlog:
+  H1 -> CU-01   H2 -> CU-02
+  H3 -> CU-03   H4 -> CU-04
+  H5 -> CU-05   H6 -> CU-06
+  H7 -> CU-07   H8 -> CU-08
+
+  La brecha (reservaMinima - disponibles)
+  es un paso interno de CU-06, CU-07 y CU-08;
+  no es un caso de uso.
+endlegend
+
+@enduml

@@ -1,0 +1,26 @@
+# Secretos y configuración local
+.env
+.env.*
+!.env.example
+appsettings.*.local.json
+*.user
+.env
+trello.env
+secrets/
+
+# Artefactos de compilación .NET
+bin/
+obj/
+.vs/
+.idea/
+*.suo
+*.userprefs
+TestResults/
+coverage/
+*.trx
+
+# Herramientas y sistema
+node_modules/
+*.log
+.DS_Store
+Thumbs.db

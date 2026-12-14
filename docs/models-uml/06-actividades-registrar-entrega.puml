@@ -1,0 +1,46 @@
+@startuml 06-actividades-registrar-entrega
+title Actividades - registrar entrega con rechazo
+
+skinparam shadowing false
+
+|Responsable|
+start
+:Seleccionar servicio (s1);
+:Ingresar fecha y raciones\n(7 raciones);
+|Sistema|
+:Validar cantidad (RN-03);
+if (¿cantidad <= 0?) then (sí)
+  :Rechazar operación\n(cantidad inválida);
+  :Responder 400 Problem Details;
+  |Responsable|
+  :Ver mensaje de error;
+  stop
+endif
+|Sistema|
+:Calcular disponibles\nΣ producción - Σ entregas;
+if (¿cantidad > disponibles?) then (sí)
+  :Rechazar entrega\nsin insertar registro (RN-02);
+  :Responder 409 Problem Details;
+  |Responsable|
+  :Ver mensaje de rechazo\n(el saldo no cambia);
+  stop
+endif
+|Sistema|
+:Registrar entrega;
+:Recalcular saldo derivado;
+:Actualizar saldo;
+|Responsable|
+:Ver confirmación y nuevo saldo;
+stop
+
+legend right
+  Caso de prueba: s1 tiene 6 disponibles
+  y se intentan entregar 7 -> rechazo 409.
+  El saldo permanece en 6 (RN-02).
+
+  H7: panel ordenado por brecha descendente.
+  H8: resumen = n.° en alerta + brecha total.
+  (H7 y H8 se implementan en el Sprint 2.)
+endlegend
+
+@enduml

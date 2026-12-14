@@ -1,0 +1,55 @@
+@startuml 05-secuencia-registrar-entrega
+title Secuencia - registrar entrega con rechazo (.NET 10)
+
+autonumber
+skinparam responseMessageBelowArrow true
+
+actor "Responsable del comedor" as User
+participant "Pantalla\n(wwwroot)" as UI
+participant "API\n(minimal endpoints)" as API
+participant "EntregaService" as Svc
+participant "IEntregaUnitOfWork\n(EntregaUnitOfWork)" as UoW
+database "PostgreSQL 18\nBase: comedor" as DB
+
+User -> UI : registrar entrega(s1, 7)
+UI -> API : POST /api/servicios/1/entregas\n{"fecha":"2026-12-09","raciones":7}
+API -> Svc : registrar(servicioId=1, fecha, raciones=7)
+Svc -> Svc : validar fecha no futura\ny raciones > 0
+Svc -> UoW : BeginAsync()
+UoW -> DB : BEGIN
+
+Svc -> UoW : BloquearYCalcularDisponiblesAsync(1)
+UoW -> DB : SELECT id FROM servicio\nWHERE id = 1 FOR UPDATE
+DB --> UoW : fila bloqueada
+UoW -> DB : SELECT disponibles\nFROM v_saldo_servicio WHERE id = 1
+DB --> UoW : 6
+UoW --> Svc : disponibles = 6
+
+Svc -> Svc : validarDisponibilidad(6, 7)
+
+alt cantidad > disponibles
+  Svc -> UoW : RollbackAsync()
+  UoW -> DB : ROLLBACK
+  Svc --> API : SaldoInsuficienteException(6, 7)
+  API --> UI : 409 application/problem+json\n"Disponibles: 6; solicitadas: 7"
+  UI --> User : mostrar rechazo\n(el saldo sigue en 6)
+else cantidad <= disponibles
+  Svc -> UoW : InsertarEntregaAsync(1, fecha, 7)
+  UoW -> DB : INSERT INTO entrega ...\nRETURNING id
+  DB --> UoW : id generado
+  Svc -> UoW : CommitAsync()
+  UoW -> DB : COMMIT
+  Svc --> API : 201 Created
+  API --> UI : 201 application/json
+  UI --> User : confirmación y saldo actualizado
+end
+
+note over Svc, DB
+  disponibles se calcula desde los eventos;
+  no se lee de una columna de saldo.
+  La validación y el INSERT ocurren en una transacción.
+  El servicio se bloquea con FOR UPDATE para evitar
+  entregas concurrentes que dejen el saldo negativo.
+end note
+
+@enduml

@@ -1,0 +1,84 @@
+@startuml 03-objetos
+title Diagrama de objetos - dataset dorado (s1, s2, s3)
+
+skinparam objectAttributeIconSize 0
+skinparam shadowing false
+
+object "s1 : Servicio" as s1 {
+  id = 1
+  nombre = "s1"
+  reservaMinima = 10
+}
+object "p1 : Produccion" as p1 {
+  id = 1
+  fecha = 2026-12-07
+  raciones = 20
+}
+object "e1 : Entrega" as e1 {
+  id = 1
+  fecha = 2026-12-08
+  raciones = 14
+}
+
+object "s2 : Servicio" as s2 {
+  id = 2
+  nombre = "s2"
+  reservaMinima = 10
+}
+object "p2 : Produccion" as p2 {
+  id = 2
+  fecha = 2026-12-07
+  raciones = 30
+}
+object "e2 : Entrega" as e2 {
+  id = 2
+  fecha = 2026-12-08
+  raciones = 20
+}
+
+object "s3 : Servicio" as s3 {
+  id = 3
+  nombre = "s3"
+  reservaMinima = NULL
+}
+object "p3 : Produccion" as p3 {
+  id = 3
+  fecha = 2026-12-07
+  raciones = 40
+}
+object "e3 : Entrega" as e3 {
+  id = 3
+  fecha = 2026-12-08
+  raciones = 15
+}
+
+s1 --> p1 : produccion
+s1 --> e1 : entrega
+s2 --> p2 : produccion
+s2 --> e2 : entrega
+s3 --> p3 : produccion
+s3 --> e3 : entrega
+
+note bottom of s1 #FDE2E1
+  disponibles = 20 - 14 = 6
+  6 < 10 -> ALERTA
+  brecha = 10 - 6 = 4
+end note
+
+note bottom of s2 #E2F0D9
+  disponibles = 30 - 20 = 10
+  10 = 10 -> SIN ALERTA (RN-04)
+end note
+
+note bottom of s3 #EDEDED
+  disponibles = 40 - 15 = 25
+  reservaMinima NULL -> SIN ALERTA (RN-05)
+end note
+
+legend right
+  disponibles es un valor derivado:
+  Σ producción - Σ entregas.
+  No existe columna de saldo.
+endlegend
+
+@enduml
