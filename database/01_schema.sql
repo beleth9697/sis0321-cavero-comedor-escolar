@@ -1,30 +1,43 @@
 -- ============================================================================
--- P-13 · Comedor escolar — raciones disponibles
--- Script 01 · Creación del esquema (PostgreSQL 18)
--- Autor: Andrés Israel Cavero Aruquipa
---
--- Orden de ejecución:
---   00_reset.sql → 01_schema.sql → 02_seed.sql → 03_vistas.sql
---
--- Decisiones de diseño:
---   * RN-01: el saldo NO se almacena; se deriva de produccion y entrega.
---   * RN-03: raciones > 0 y fecha plausible (>= 2000-01-01). La fecha futura
---     se valida en la capa de aplicación porque CURRENT_DATE no es inmutable
---     y rompería la reproducibilidad del dataset.
---   * RN-02: el rechazo por saldo insuficiente no puede ser un CHECK porque
---     depende de la suma de varias filas; se evalúa en una transacción de la
---     capa de aplicación.
---   * El nombre del servicio es único y no vacío.
+-- archivo de script inicial de la base de datos:
+
 -- ============================================================================
 
 BEGIN;
 
--- Limpieza idempotente: permite reejecutar el script sobre una base existente.
+
 DROP VIEW IF EXISTS v_alerta_servicio;
 DROP VIEW IF EXISTS v_saldo_servicio;
 DROP TABLE IF EXISTS entrega CASCADE;
 DROP TABLE IF EXISTS produccion CASCADE;
 DROP TABLE IF EXISTS servicio CASCADE;
+DROP TABLE IF EXISTS usuario CASCADE;
+
+-- ----------------------------------------------------------------------------
+-- Seguridad: usuario
+-- ----------------------------------------------------------------------------
+CREATE TABLE usuario (
+    id               BIGSERIAL    PRIMARY KEY,
+    nombre_usuario   VARCHAR(50)  NOT NULL,
+    nombre_completo  VARCHAR(120) NOT NULL,
+    contrasena_hash  TEXT         NOT NULL,
+    rol              VARCHAR(20)  NOT NULL,
+    activo           BOOLEAN      NOT NULL DEFAULT TRUE,
+    creado_en        TIMESTAMPTZ  NOT NULL DEFAULT now(),
+    CONSTRAINT uq_usuario_nombre_usuario UNIQUE (nombre_usuario),
+    CONSTRAINT ck_usuario_nombre_usuario CHECK (btrim(nombre_usuario) <> ''),
+    CONSTRAINT ck_usuario_nombre_completo CHECK (btrim(nombre_completo) <> ''),
+    CONSTRAINT ck_usuario_rol CHECK (rol IN ('administrador', 'encargado'))
+);
+
+COMMENT ON TABLE usuario IS
+    'Cuentas de acceso. El administrador gestiona usuarios; el encargado opera el comedor.';
+COMMENT ON COLUMN usuario.nombre_usuario IS
+    'Identificador de acceso, único y normalizado a minúsculas por la aplicación.';
+COMMENT ON COLUMN usuario.contrasena_hash IS
+    'Hash PBKDF2-SHA256 con sal e iteraciones; nunca se almacena la contraseña.';
+COMMENT ON COLUMN usuario.rol IS
+    'Rol de autorización: administrador o encargado.';
 
 -- ----------------------------------------------------------------------------
 -- Maestro: servicio

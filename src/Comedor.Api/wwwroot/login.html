@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Acceso · Comedor escolar P-13</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="auth-body">
+  <main class="auth-card card">
+    <div class="auth-brand">
+      <div class="auth-logo">P-13</div>
+      <h1>Comedor escolar</h1>
+      <p class="sub">Control de raciones disponibles</p>
+    </div>
+
+    <form id="form-login">
+      <label>Usuario
+        <input id="nombre-usuario" name="nombreUsuario" required maxlength="50"
+               autocomplete="username" autofocus>
+      </label>
+      <label>Contraseña
+        <input id="contrasena" name="contrasena" type="password" required maxlength="128"
+               autocomplete="current-password">
+      </label>
+      <label class="check">
+        <input id="recordarme" type="checkbox"> Mantener la sesión abierta
+      </label>
+      <button type="submit">Ingresar</button>
+    </form>
+
+    <p id="msg-login" class="msg"></p>
+    <p class="hint" style="margin-top:1rem">
+      El administrador gestiona usuarios. El encargado registra servicios, producción, entregas y consulta saldos.
+    </p>
+  </main>
+
+  <script src="app.js"></script>
+  <script>
+    const formulario = document.getElementById('form-login');
+    const mensaje = document.getElementById('msg-login');
+
+    (async () => {
+      try {
+        const respuesta = await fetch('/api/auth/me');
+
+        if (respuesta.ok) {
+          const sesion = await respuesta.json();
+          location.replace(DestinosPorRol[sesion.rol] ?? 'index.html');
+        }
+      } catch {
+        // Si el servidor no responde, la pantalla de acceso queda disponible.
+      }
+    })();
+
+    formulario.addEventListener('submit', async (evento) => {
+      evento.preventDefault();
+      limpiarMensaje(mensaje);
+
+      const boton = formulario.querySelector('button[type="submit"]');
+      boton.disabled = true;
+
+      try {
+        const respuesta = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            nombreUsuario: document.getElementById('nombre-usuario').value.trim(),
+            contrasena: document.getElementById('contrasena').value,
+            recordarme: document.getElementById('recordarme').checked
+          })
+        });
+
+        if (!respuesta.ok) {
+          mostrarMensaje(mensaje, await leerProblem(respuesta), false);
+          return;
+        }
+
+        const sesion = await respuesta.json();
+        location.replace(DestinosPorRol[sesion.rol] ?? 'index.html');
+      } catch {
+        mostrarMensaje(mensaje, 'No se pudo conectar con el servidor.', false);
+      } finally {
+        boton.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

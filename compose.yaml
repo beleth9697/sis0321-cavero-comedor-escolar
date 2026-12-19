@@ -1,0 +1,48 @@
+name: comedor
+
+services:
+  db:
+    image: postgres:18-alpine
+    container_name: comedor-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: comedor
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD en el archivo .env}
+      TZ: America/La_Paz
+    ports:
+      - "127.0.0.1:5434:5432"
+    volumes:
+      # PostgreSQL 18 y posteriores usan /var/lib/postgresql como volumen.
+      - comedor_datos:/var/lib/postgresql
+
+    healthcheck:
+
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d comedor"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    shm_size: 128mb
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: comedor-api:local
+    container_name: comedor-api
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__Comedor: "Host=db;Port=5432;Database=comedor;Username=postgres;Password=${POSTGRES_PASSWORD}"
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-Admin123!}
+      TZ: America/La_Paz
+    ports:
+      - "127.0.0.1:5080:8080"
+
+volumes:
+  comedor_datos:
+    name: comedor_datos

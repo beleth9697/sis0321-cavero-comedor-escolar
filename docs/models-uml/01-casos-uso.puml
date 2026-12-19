@@ -31,16 +31,6 @@ Responsable --> CU08
 
 CU03 .> CU09 : <<include>>
 
-legend right
-  Trazabilidad con el backlog:
-  H1 -> CU-01   H2 -> CU-02
-  H3 -> CU-03   H4 -> CU-04
-  H5 -> CU-05   H6 -> CU-06
-  H7 -> CU-07   H8 -> CU-08
 
-  La brecha (reservaMinima - disponibles)
-  es un paso interno de CU-06, CU-07 y CU-08;
-  no es un caso de uso.
-endlegend
 
 @enduml

@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Usuarios · Comedor escolar P-13</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header>
+    <div class="topbar">
+      <div>
+        <h1>Comedor escolar · P-13</h1>
+        <p>Administración de usuarios</p>
+      </div>
+      <div class="user-box">
+        <span id="usuario-actual" class="usuario"></span>
+        <button id="salir" type="button" class="secondary">Cerrar sesión</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="single">
+    <section class="card">
+      <div class="card-head">
+        <h2>Usuarios registrados</h2>
+        <button id="nuevo" type="button">Nuevo usuario</button>
+      </div>
+      <p class="hint">
+        El administrador solo gestiona cuentas. El encargado opera servicios, producción, entregas y consultas de saldo.
+      </p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Usuario</th>
+              <th>Nombre completo</th>
+              <th>Rol</th>
+              <th>Estado</th>
+              <th>Creado</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody id="usuarios"></tbody>
+        </table>
+      </div>
+
+      <p id="msg-usuarios" class="msg"></p>
+    </section>
+  </main>
+
+  <dialog id="dialogo-usuario">
+    <form id="form-usuario" class="dialog-body">
+      <h2 id="dialogo-titulo">Nuevo usuario</h2>
+
+      <input type="hidden" id="usuario-id">
+
+      <label>Nombre de usuario
+        <input id="nombre-usuario" required maxlength="50" autocomplete="off" placeholder="encargado1">
+      </label>
+
+      <label>Nombre completo
+        <input id="nombre-completo" required maxlength="120" autocomplete="off" placeholder="Ana Pérez">
+      </label>
+
+      <label>Contraseña
+        <input id="contrasena" type="password" minlength="8" maxlength="128" autocomplete="new-password">
+      </label>
+      <p id="contrasena-hint" class="hint"></p>
+
+      <label>Rol
+        <select id="rol" required>
+          <option value="encargado">Encargado</option>
+          <option value="administrador">Administrador</option>
+        </select>
+      </label>
+
+      <label id="campo-activo" class="check" hidden>
+        <input id="activo" type="checkbox"> Usuario activo
+      </label>
+
+      <p id="msg-form-usuario" class="msg"></p>
+
+      <div class="dialog-actions">
+        <button id="cancelar" type="button" class="secondary">Cancelar</button>
+        <button type="submit">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="app.js"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const dialogo = $('dialogo-usuario');
+    const formulario = $('form-usuario');
+
+    let sesionActual = null;
+    let usuarios = [];
+
+    function fechaCorta(texto) {
+      const fecha = new Date(texto);
+      return Number.isNaN(fecha.getTime())
+        ? '—'
+        : fecha.toLocaleString('es-BO', { dateStyle: 'short', timeStyle: 'short' });
+    }
+
+    function crearBadge(texto, clase) {
+      const span = document.createElement('span');
+      span.className = `badge ${clase}`;
+      span.textContent = texto;
+      return span;
+    }
+
+    function agregarCelda(fila, contenido) {
+      const celda = document.createElement('td');
+
+      if (contenido instanceof Node) {
+        celda.appendChild(contenido);
+      } else {
+        celda.textContent = contenido;
+      }
+
+      fila.appendChild(celda);
+      return celda;
+    }
+
+    function renderizar() {
+      const cuerpo = $('usuarios');
+      cuerpo.innerHTML = '';
+
+      if (usuarios.length === 0) {
+        const fila = document.createElement('tr');
+        const celda = document.createElement('td');
+        celda.colSpan = 7;
+        celda.className = 'empty';
+        celda.textContent = 'No hay usuarios registrados.';
+        fila.appendChild(celda);
+        cuerpo.appendChild(fila);
+        return;
+      }
+
+      for (const usuario of usuarios) {
+        const fila = document.createElement('tr');
+
+        agregarCelda(fila, usuario.id);
+
+        const celdaUsuario = document.createElement('td');
+        celdaUsuario.textContent = usuario.nombreUsuario;
+        if (sesionActual && usuario.id === sesionActual.id) {
+          const tu = document.createElement('span');
+          tu.className = 'tu';
+          tu.textContent = ' (tú)';
+          celdaUsuario.appendChild(tu);
+        }
+        fila.appendChild(celdaUsuario);
+
+        agregarCelda(fila, usuario.nombreCompleto);
+        agregarCelda(fila, crearBadge(
+          usuario.rol,
+          usuario.rol === 'administrador' ? 'badge-admin' : 'badge-encargado'));
+        agregarCelda(fila, crearBadge(
+          usuario.activo ? 'Activo' : 'Inactivo',
+          usuario.activo ? 'badge-activo' : 'badge-inactivo'));
+        agregarCelda(fila, fechaCorta(usuario.creadoEn));
+
+        const acciones = document.createElement('td');
+        const contenedor = document.createElement('div');
+        contenedor.className = 'actions';
+
+        const editar = document.createElement('button');
+        editar.type = 'button';
+        editar.className = 'secondary small';
+        editar.textContent = 'Editar';
+        editar.addEventListener('click', () => abrirEdicion(usuario));
+
+        const eliminar = document.createElement('button');
+        eliminar.type = 'button';
+        eliminar.className = 'danger small';
+        eliminar.textContent = 'Eliminar';
+        eliminar.addEventListener('click', () => eliminarUsuario(usuario));
+
+        contenedor.append(editar, eliminar);
+        acciones.appendChild(contenedor);
+        fila.appendChild(acciones);
+
+        cuerpo.appendChild(fila);
+      }
+    }
+
+    async function cargarUsuarios() {
+      const respuesta = await pedir('/api/usuarios');
+
+      if (!respuesta.ok) {
+        mostrarMensaje($('msg-usuarios'), await leerProblem(respuesta), false);
+        return;
+      }
+
+      usuarios = await respuesta.json();
+      renderizar();
+    }
+
+    function abrirCreacion() {
+      formulario.reset();
+      $('usuario-id').value = '';
+      $('dialogo-titulo').textContent = 'Nuevo usuario';
+      $('contrasena').required = true;
+      $('contrasena-hint').textContent = 'Mínimo 8 caracteres.';
+      $('campo-activo').hidden = true;
+      $('activo').checked = true;
+      $('rol').value = 'encargado';
+      limpiarMensaje($('msg-form-usuario'));
+      dialogo.showModal();
+    }
+
+    function abrirEdicion(usuario) {
+      formulario.reset();
+      $('usuario-id').value = usuario.id;
+      $('nombre-usuario').value = usuario.nombreUsuario;
+      $('nombre-completo').value = usuario.nombreCompleto;
+      $('rol').value = usuario.rol;
+      $('activo').checked = usuario.activo;
+      $('contrasena').required = false;
+      $('contrasena').value = '';
+      $('contrasena-hint').textContent = 'Dejar vacío para conservar la contraseña actual.';
+      $('campo-activo').hidden = false;
+      $('dialogo-titulo').textContent = `Editar usuario #${usuario.id}`;
+      limpiarMensaje($('msg-form-usuario'));
+      dialogo.showModal();
+    }
+
+    async function eliminarUsuario(usuario) {
+      const confirmado = confirm(
+        `¿Eliminar al usuario "${usuario.nombreUsuario}"? Esta acción no se puede deshacer.`);
+
+      if (!confirmado) return;
+
+      const respuesta = await pedir(`/api/usuarios/${usuario.id}`, { method: 'DELETE' });
+
+      if (!respuesta.ok) {
+        mostrarMensaje($('msg-usuarios'), await leerProblem(respuesta), false);
+        return;
+      }
+
+      mostrarMensaje($('msg-usuarios'), `Usuario "${usuario.nombreUsuario}" eliminado.`, true);
+      await cargarUsuarios();
+    }
+
+    formulario.addEventListener('submit', async (evento) => {
+      evento.preventDefault();
+
+      const id = $('usuario-id').value;
+      const contrasena = $('contrasena').value;
+      const cuerpo = {
+        nombreUsuario: $('nombre-usuario').value.trim(),
+        nombreCompleto: $('nombre-completo').value.trim(),
+        contrasena: contrasena === '' ? null : contrasena,
+        rol: $('rol').value
+      };
+
+      if (id) {
+        cuerpo.activo = $('activo').checked;
+      }
+
+      const boton = formulario.querySelector('button[type="submit"]');
+      boton.disabled = true;
+
+      try {
+        const respuesta = await pedir(id ? `/api/usuarios/${id}` : '/api/usuarios', {
+          method: id ? 'PUT' : 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(cuerpo)
+        });
+
+        if (!respuesta.ok) {
+          mostrarMensaje($('msg-form-usuario'), await leerProblem(respuesta), false);
+          return;
+        }
+
+        dialogo.close();
+        mostrarMensaje(
+          $('msg-usuarios'),
+          id ? 'Usuario actualizado.' : 'Usuario creado.',
+          true);
+        await cargarUsuarios();
+      } catch {
+        mostrarMensaje($('msg-form-usuario'), 'No se pudo conectar con el servidor.', false);
+      } finally {
+        boton.disabled = false;
+      }
+    });
+
+    $('nuevo').addEventListener('click', abrirCreacion);
+    $('cancelar').addEventListener('click', () => dialogo.close());
+    $('salir').addEventListener('click', cerrarSesion);
+
+    (async () => {
+      sesionActual = await exigirRol('administrador');
+      if (!sesionActual) return;
+
+      $('usuario-actual').textContent =
+        `${sesionActual.nombreCompleto} (${sesionActual.nombreUsuario})`;
+
+      await cargarUsuarios();
+    })();
+  </script>
+</body>
+</html>

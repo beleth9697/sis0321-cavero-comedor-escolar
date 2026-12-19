@@ -25,43 +25,8 @@ class Entrega {
 Servicio "1" -- "0..*" Produccion : producciones
 Servicio "1" -- "0..*" Entrega : entregas
 
-note right of Servicio
-  nombre: UNIQUE NOT NULL
-  reservaMinima: NULL o >= 0 (sin umbral)
-  disponibles = Σ Produccion.raciones - Σ Entrega.raciones
-  enAlerta = reservaMinima IS NOT NULL
-             AND disponibles < reservaMinima  (RN-04, RN-05)
-  brecha = reservaMinima - disponibles (solo si enAlerta)
-  (disponibles, enAlerta y brecha son derivados;
-   no se persisten)
-end note
 
-note bottom of Produccion
-  FK servicio_id NOT NULL
-  raciones > 0
-  fecha no futura
-end note
 
-note bottom of Entrega
-  FK servicio_id NOT NULL
-  raciones > 0
-  cantidad <= disponibles al momento
-  fecha no futura
-end note
 
-legend right
-  Implementación .NET 10 + PostgreSQL 18:
-  id -> BIGSERIAL / long
-  fecha -> DATE / DateOnly
-  raciones -> INTEGER / int
-
-  Vistas SQL (no son tablas):
-  v_saldo_servicio -> disponibles
-  v_alerta_servicio -> brecha
-
-  Panel: ORDER BY brecha DESC.
-  Resumen: COUNT(*) en alerta y SUM(brecha).
-  Se exponen como DTOs en Comedor.Api.
-endlegend
 
 @enduml

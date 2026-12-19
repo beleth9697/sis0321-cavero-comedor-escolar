@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Comedor escolar · P-13</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header>
+    <div class="topbar">
+      <div>
+        <h1>Comedor escolar · P-13</h1>
+        <p>Saldo derivado = producción − entregas · servicios s1, s2 y s3</p>
+      </div>
+      <div class="user-box">
+        <span id="usuario-actual" class="usuario"></span>
+        <button id="salir" type="button" class="secondary">Cerrar sesión</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="card">
+      <h2>1. Registrar servicio</h2>
+      <form id="form-servicio">
+        <label>Nombre
+          <input id="servicio-nombre" name="nombre" required maxlength="80" placeholder="s4" autocomplete="off">
+        </label>
+        <label>Reserva mínima (opcional)
+          <input id="servicio-reserva" name="reservaMinima" type="number" min="0" placeholder="10">
+        </label>
+        <button type="submit">Crear servicio</button>
+      </form>
+      <p id="msg-servicio" class="msg"></p>
+    </section>
+
+    <section class="card">
+      <h2>2. Registrar producción</h2>
+      <form id="form-produccion">
+        <label>Servicio
+          <select id="produccion-servicio" name="servicio" required></select>
+        </label>
+        <label>Fecha
+          <input id="produccion-fecha" name="fecha" type="date" required>
+        </label>
+        <label>Raciones
+          <input id="produccion-raciones" name="raciones" type="number" min="1" required>
+        </label>
+        <button type="submit">Registrar producción</button>
+      </form>
+      <p id="msg-produccion" class="msg"></p>
+    </section>
+
+    <section class="card">
+      <h2>3. Registrar entrega</h2>
+      <form id="form-entrega">
+        <label>Servicio
+          <select id="entrega-servicio" name="servicio" required></select>
+        </label>
+        <label>Fecha
+          <input id="entrega-fecha" name="fecha" type="date" required>
+        </label>
+        <label>Raciones
+          <input id="entrega-raciones" name="raciones" type="number" min="1" required>
+        </label>
+        <button type="submit">Registrar entrega</button>
+      </form>
+      <p id="msg-entrega" class="msg"></p>
+    </section>
+
+    <section class="card saldos-card">
+      <h2>4. Saldo derivado</h2>
+      <p class="hint">Se lee de <code>v_saldo_servicio</code>. No existe una columna de saldo editable.</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>ID</th><th>Servicio</th><th>Reserva mínima</th><th>Disponibles</th></tr>
+          </thead>
+          <tbody id="saldos"></tbody>
+        </table>
+      </div>
+      <button id="refrescar" type="button" class="secondary">Refrescar</button>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+  <script>
+    const api = '/api';
+    const $ = (id) => document.getElementById(id);
+    const hoy = new Date().toISOString().slice(0, 10);
+
+    $('produccion-fecha').value = hoy;
+    $('entrega-fecha').value = hoy;
+
+    async function cargarSaldos() {
+      const resp = await pedir(`${api}/servicios`);
+
+      if (!resp.ok) {
+        mostrarMensaje($('msg-servicio'), await leerProblem(resp), false);
+        return;
+      }
+
+      const filas = await resp.json();
+      const tbody = $('saldos');
+      tbody.innerHTML = '';
+
+      for (const s of filas) {
+        const tr = document.createElement('tr');
+        for (const valor of [s.id, s.nombre, s.reservaMinima ?? '—', s.disponibles]) {
+          const td = document.createElement('td');
+          td.textContent = valor;
+          tr.appendChild(td);
+        }
+        tbody.appendChild(tr);
+      }
+
+      for (const select of [$('produccion-servicio'), $('entrega-servicio')]) {
+        const actual = select.value;
+        select.innerHTML = '';
+
+        for (const s of filas) {
+          const opt = document.createElement('option');
+          opt.value = s.id;
+          opt.textContent = `${s.id} · ${s.nombre} (${s.disponibles} disponibles)`;
+          select.appendChild(opt);
+        }
+
+        if (actual && filas.some((s) => String(s.id) === actual)) {
+          select.value = actual;
+        }
+      }
+    }
+
+    async function enviarEvento(evento, url, msgId, formId) {
+      evento.preventDefault();
+      const form = $(formId);
+      const datos = Object.fromEntries(new FormData(form));
+      const body = {
+        fecha: datos.fecha,
+        raciones: Number(datos.raciones)
+      };
+
+      const resp = await pedir(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+
+      if (!resp.ok) {
+        mostrarMensaje($(msgId), await leerProblem(resp), false);
+        return;
+      }
+
+      mostrarMensaje($(msgId), 'Registrado. El saldo se actualizó.', true);
+      form.reset();
+      $(formId === 'form-produccion' ? 'produccion-fecha' : 'entrega-fecha').value = hoy;
+      await cargarSaldos();
+    }
+
+    $('form-servicio').addEventListener('submit', async (evento) => {
+      evento.preventDefault();
+      const nombre = $('servicio-nombre').value.trim();
+      const reservaTexto = $('servicio-reserva').value.trim();
+      const body = {
+        nombre,
+        reservaMinima: reservaTexto === '' ? null : Number(reservaTexto)
+      };
+
+      const resp = await pedir(`${api}/servicios`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+
+      if (!resp.ok) {
+        mostrarMensaje($('msg-servicio'), await leerProblem(resp), false);
+        return;
+      }
+
+      const creado = await resp.json();
+      mostrarMensaje(
+        $('msg-servicio'),
+        `Servicio "${creado.nombre}" creado. Saldo inicial: ${creado.disponibles}.`,
+        true);
+      $('form-servicio').reset();
+      await cargarSaldos();
+    });
+
+    $('form-produccion').addEventListener('submit', (e) =>
+      enviarEvento(e, `${api}/servicios/${$('produccion-servicio').value}/producciones`, 'msg-produccion', 'form-produccion'));
+
+    $('form-entrega').addEventListener('submit', (e) =>
+      enviarEvento(e, `${api}/servicios/${$('entrega-servicio').value}/entregas`, 'msg-entrega', 'form-entrega'));
+
+    $('refrescar').addEventListener('click', cargarSaldos);
+    $('salir').addEventListener('click', cerrarSesion);
+
+    (async () => {
+      const sesion = await exigirRol('encargado');
+      if (!sesion) return;
+
+      $('usuario-actual').textContent = `${sesion.nombreCompleto} (${sesion.nombreUsuario})`;
+      await cargarSaldos();
+    })();
+  </script>
+</body>
+</html>

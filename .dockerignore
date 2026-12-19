@@ -1,0 +1,36 @@
+# Control de versiones y metadatos
+.git
+.gitignore
+.github
+
+# Secretos y configuración local
+.env
+.env.*
+!.env.example
+appsettings.*.local.json
+trello.env
+secrets/
+
+# Documentación y archivos que no participan en la compilación
+docs/
+database/
+docker/
+*.md
+LICENSE
+apuntes.txt
+
+# Artefactos de .NET
+**/bin/
+**/obj/
+**/TestResults/
+**/coverage/
+*.trx
+*.log
+
+# La imagen SDK define su propia versión; global.json fija 10.0.401
+global.json
+
+# Sistema y dependencias de frontend
+node_modules/
+**/.DS_Store
+**/Thumbs.db
